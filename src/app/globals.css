@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/*
+ * Two looks, both monochrome so colour only ever means something:
+ * light follows Wealthsimple's clean white web app, dark follows the
+ * black, line-separated Pro trading screen. Green and red mean up and down.
+ */
+:root,
+[data-theme="light"] {
+  --bg: #ffffff;
+  --surface: #f6f6f6;
+  --panel: #ffffff;
+  --line: #e7e7e7;
+  --text: #1b1b1b;
+  --muted: #666666;
+  --faint: #8f8f8f;
+  --up: #0a7f4f;
+  --up-soft: #e3f3eb;
+  --down: #c9372c;
+  --down-soft: #fbe7e5;
+  --btn: #1b1b1b;
+  --btn-text: #ffffff;
+  --chip: #f0f0f0;
+  --chip-active: #1b1b1b;
+  --chip-active-text: #ffffff;
+  --note-bg: #f6f6f6;
+  --warn-bg: #fff5dc;
+  --warn-text: #5a3f00;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --panel: #000000;
+  --line: #222222;
+  --text: #ededed;
+  --muted: #929292;
+  --faint: #6f6f6f;
+  --up: #2bbd7e;
+  --up-soft: #0c2a1d;
+  --down: #f2594b;
+  --down-soft: #2e1210;
+  --btn: #f2f2f2;
+  --btn-text: #000000;
+  --chip: #161616;
+  --chip-active: #f2f2f2;
+  --chip-active-text: #000000;
+  --note-bg: #111111;
+  --warn-bg: #2a2109;
+  --warn-text: #f1d58c;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-up: var(--up);
+  --color-up-soft: var(--up-soft);
+  --color-down: var(--down);
+  --color-down-soft: var(--down-soft);
+  --color-btn: var(--btn);
+  --color-btn-text: var(--btn-text);
+  --color-chip: var(--chip);
+  --color-chip-active: var(--chip-active);
+  --color-chip-active-text: var(--chip-active-text);
+  --color-note: var(--note-bg);
+  --color-warn: var(--warn-bg);
+  --color-warn-text: var(--warn-text);
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), Georgia, serif;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
