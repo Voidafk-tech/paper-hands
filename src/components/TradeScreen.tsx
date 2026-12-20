@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PaperEngine, PDT_MAX_DAY_TRADES } from "@/engine/engine";
 import { TICKS_PER_BAR, partialBar } from "@/engine/market";
+import { volumeAtPrice } from "@/engine/book";
 import { aggregate, ema, vwap } from "@/lib/indicators";
 import { money, nyTime, pct, price, signedMoney, tone } from "@/lib/format";
 import { revealLabel, symbolFor } from "@/lib/scenarios";
 import { useStore, type Speed } from "@/lib/store";
 import { BottomPanels } from "./BottomPanels";
+import { OrderLadder } from "./OrderLadder";
 import { OrderTicket } from "./OrderTicket";
 import { PriceChart, type ChartLine } from "./PriceChart";
 import { ScenarioPicker } from "./ScenarioPicker";
@@ -72,6 +74,7 @@ export function TradeScreen() {
   }, [loaded, tick, cursor]);
   const vwapPts = useMemo(() => (showVwap ? aggregateLine(vwap(oneMinute), timeframe) : undefined), [oneMinute, showVwap, timeframe]);
   const emaPts = useMemo(() => (showEma ? ema(visibleBars, 9) : undefined), [visibleBars, showEma]);
+  const volAt = useMemo(() => volumeAtPrice(oneMinute), [oneMinute]);
 
   if (!loaded || status === "idle" || status === "error" || (status === "loading" && !loaded)) {
     return status === "loading" && s.active ? <p className="p-8 text-muted">Loading your replay…</p> : <ScenarioPicker />;
@@ -183,7 +186,7 @@ export function TradeScreen() {
 
       <div className="flex flex-wrap flex-1 min-h-0">
         {/* Left: briefing and account */}
-        <aside className="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-line p-5 flex flex-col gap-5 text-sm">
+        <aside className="order-last 2xl:order-first w-full 2xl:w-72 border-t 2xl:border-t-0 2xl:border-r border-line p-5 grid sm:grid-cols-2 2xl:flex 2xl:flex-col gap-5 text-sm">
           <section>
             <h2 className="font-serif text-xl mb-2">Briefing</h2>
             <p className="text-muted leading-relaxed">{loaded.briefing}</p>
@@ -249,7 +252,8 @@ export function TradeScreen() {
               Volume
             </Chip>
           </div>
-          <div className="h-[440px] px-2">
+          <div className="flex flex-col md:flex-row border-t border-line">
+          <div className="h-[480px] px-2 flex-1 min-w-0">
             <PriceChart
               bars={visibleBars}
               vwap={vwapPts}
@@ -260,6 +264,16 @@ export function TradeScreen() {
               theme={theme}
               onPriceClick={(p) => priceSetter.current(p)}
             />
+          </div>
+          <div className="md:w-[320px] h-[480px] border-t md:border-t-0 md:border-l border-line">
+            <OrderLadder
+              tick={tick}
+              volumeAt={volAt}
+              orders={engine.workingOrders(symbol)}
+              avgPrice={pos?.avgPrice}
+              onPriceClick={(p) => priceSetter.current(p)}
+            />
+          </div>
           </div>
           <BottomPanels symbol={symbol} displaySymbol={displaySymbol} tick={tick} />
         </div>

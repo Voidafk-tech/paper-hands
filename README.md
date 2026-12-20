@@ -29,7 +29,7 @@ Optional: add a free [Twelve Data](https://twelvedata.com) key to `.env.local` a
 
 **Realistic trading engine** (`src/engine`, fully unit-tested)
 - Wealthsimple's order types: market, limit, stop, stop limit and bracket (stop loss plus take profit, one cancels the other). No trailing stops, because Wealthsimple doesn't offer them.
-- Market orders buy at the ask and sell at the bid, with extra slippage for larger orders.
+- Market orders walk the Level 2 book level by level, so bigger orders get a worse average price.
 - Resting limit orders only fill when price trades through them, not when it touches, and large orders fill partially based on volume.
 - Stops trigger only during market hours and can slip past their price in a fast move.
 - Orders can fill from the next tick, not the instant you click.
@@ -37,6 +37,11 @@ Optional: add a free [Twelve Data](https://twelvedata.com) key to `.env.local` a
 - Fees: $0 commission, 1.5% FX each way when a CAD account trades US stocks, optional USD account, and US regulatory fees on sells.
 - Pattern day trader rule: a warning before the 4th day trade in 5 days, and new buys blocked after it with under US$25,000.
 - Your own guardrails: daily loss limit, max trades per day, max position size.
+
+**Level 2 ladder**
+- Beside the chart, like Wealthsimple Pro: bid and ask size at each cent, plus how many shares really traded at each price today, split into buying and selling.
+- Your working orders and average price are tagged on the ladder, and clicking a price fills the ticket.
+- The volume column is real. The bid and ask sizes are modelled from recent volume, because free data has no order book. Your fills use the same modelled book, so what you see is what you get.
 
 **Learning**
 - A trade plan in the ticket (setup, stop, target) with a risk check and one-click sizing for 1% risk.
@@ -50,7 +55,7 @@ Optional: add a free [Twelve Data](https://twelvedata.com) key to `.env.local` a
 
 ## How the market is simulated
 
-Minute bars don't include quotes, so each bar is replayed as six 10-second ticks along its most likely path (open, toward the nearer extreme, the other extreme, close). The bid and ask are modelled around that price with a spread of about 2 basis points, widened when volume is thin. This is the main approximation: there is no real order book.
+Minute bars don't include quotes, so each bar is replayed as six 10-second ticks along its most likely path (open, toward the nearer extreme, the other extreme, close). The bid and ask are modelled around that price with a spread of about 2 basis points, widened when volume is thin. This is the main approximation: there is no real order book. The Level 2 sizes come from a model in `src/engine/book.ts` (10 levels a side, sized from the tick's volume, with no look-ahead), and market orders fill against it.
 
 ## Project layout
 

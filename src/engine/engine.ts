@@ -1,3 +1,4 @@
+import { modelBook, walkBook, type BookFill } from "./book";
 import { cadFromSellUsd, cadToBuyUsd, regulatoryFeesUsd } from "./fees";
 import {
   DEFAULT_SETTINGS,
@@ -437,8 +438,11 @@ export class PaperEngine {
   private estimateFillPrice(req: OrderRequest, tick: Tick): number {
     const marketSide = req.side === "buy" ? tick.ask : tick.bid;
     switch (req.type) {
-      case "market":
-        return marketSide;
+      case "market": {
+        if (!(req.qty > 0)) return marketSide;
+        const book = modelBook(tick);
+        return walkBook(req.side === "buy" ? book.asks : book.bids, req.qty, req.side).avgPrice || marketSide;
+      }
       case "limit":
         return req.side === "buy" ? Math.min(req.limitPrice ?? marketSide, marketSide) : Math.max(req.limitPrice ?? marketSide, marketSide);
       case "stop":
@@ -461,11 +465,11 @@ export class PaperEngine {
     return loose + [...groups.values()].reduce((a, b) => a + b, 0);
   }
 
-  private impact(qty: number, tick: Tick): number {
-    const spread = tick.ask - tick.bid;
-    const participation = qty / Math.max(1, tick.volume);
-    const raw = spread * 0.5 * Math.sqrt(participation);
-    return round2(Math.min(raw, tick.price * 0.01));
+  /** Describes a fill that took more than one price level. */
+  private levelsNote(f: BookFill): string {
+    if (f.parts.length <= 1) return "";
+    const shown = f.parts.slice(0, 3).map((p) => `${p.size} at ${fmt(p.price)}`).join(", ");
+    return ` Your size took ${f.parts.length} price levels (${shown}${f.parts.length > 3 ? ", …" : ""}), so the average was ${fmt(f.avgPrice)}.`;
   }
 
   private processOrder(o: Order, tick: Tick): void {
@@ -498,14 +502,16 @@ export class PaperEngine {
     const asMarket = o.type === "market" || o.type === "stop";
     const buy = o.side === "buy";
 
+    const book = modelBook(tick);
+    const levels = buy ? book.asks : book.bids;
+
     if (asMarket) {
-      const impact = this.impact(remaining, tick);
-      const price = round2(buy ? tick.ask + impact : tick.bid - impact);
+      const f = walkBook(levels, remaining, o.side);
       const why =
         o.type === "stop"
-          ? `Your stop became a market order and ${buy ? "bought at the ask" : "sold at the bid"} (${fmt(buy ? tick.ask : tick.bid)})${impact ? `, plus ${fmt(impact)} slippage for the size` : ""}. In a fast move a stop can fill well past its price.`
-          : `Market orders ${buy ? "buy at the ask" : "sell at the bid"} (${fmt(buy ? tick.ask : tick.bid)}), not the last trade (${fmt(tick.price)})${impact ? `, plus ${fmt(impact)} slippage because of your size` : ""}.`;
-      this.applyFill(o, remaining, price, tick, why);
+          ? `Your stop became a market order and ${buy ? "bought at the ask" : "sold at the bid"} (${fmt(buy ? tick.ask : tick.bid)}). In a fast move a stop can fill well past its price.`
+          : `Market orders ${buy ? "buy at the ask" : "sell at the bid"} (${fmt(buy ? tick.ask : tick.bid)}), not the last trade (${fmt(tick.price)}).`;
+      this.applyFill(o, f.qty, f.avgPrice, tick, why + this.levelsNote(f));
       return;
     }
 
@@ -513,17 +519,17 @@ export class PaperEngine {
     const marketable = !o.resting && (buy ? limit >= tick.ask : limit <= tick.bid);
     o.resting = true;
     if (marketable) {
-      const cap = Math.max(1, Math.floor(tick.volume * 0.5));
-      const qty = Math.min(remaining, cap);
-      const impact = this.impact(qty, tick);
-      const price = buy ? Math.min(limit, round2(tick.ask + impact)) : Math.max(limit, round2(tick.bid - impact));
-      this.applyFill(
-        o,
-        qty,
-        price,
-        tick,
-        `Your limit of ${fmt(limit)} was already ${buy ? "at or above the ask" : "at or below the bid"}, so it filled right away at ${fmt(price)}.`,
-      );
+      // Takes whatever is offered up to the limit; the rest waits on the book.
+      const f = walkBook(levels, remaining, o.side, limit);
+      if (f.qty > 0) {
+        this.applyFill(
+          o,
+          f.qty,
+          f.avgPrice,
+          tick,
+          `Your limit of ${fmt(limit)} was already ${buy ? "at or above the ask" : "at or below the bid"}, so it filled right away at ${fmt(f.avgPrice)}.${this.levelsNote(f)}${f.qty < remaining ? ` The other ${remaining - f.qty} shares wait at your limit.` : ""}`,
+        );
+      }
       return;
     }
 
