@@ -170,7 +170,7 @@ export interface Settings {
   fxFeePct: number;
   /** Trade US stocks from a USD account (no FX fee per trade, like Wealthsimple's USD account). */
   useUsdAccount: boolean;
-  /** Warn and restrict under the pattern day trader rule. */
+  /** Practise under the old US pattern day trader rule (retired by FINRA in June 2026). Off by default. */
   pdtEnabled: boolean;
   /** Personal guardrails. 0 or undefined turns a guardrail off. */
   maxDailyLossPct?: number;
@@ -183,7 +183,7 @@ export const DEFAULT_SETTINGS: Settings = {
   fxRate: 1.37,
   fxFeePct: 0.015,
   useUsdAccount: false,
-  pdtEnabled: true,
+  pdtEnabled: false,
   maxDailyLossPct: 0.03,
   maxTradesPerDay: 6,
   maxPositionPct: 0.6,

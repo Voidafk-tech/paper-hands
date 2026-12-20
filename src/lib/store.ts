@@ -22,6 +22,8 @@ interface PersistedState {
   journal: Record<string, { note: string }>;
   sessions: Record<number, SessionMeta>;
   theme: Theme;
+  /** Best quiz score per lesson. */
+  lessons: Record<string, { score: number; total: number; at: number }>;
   /** The replay in progress, so a page reload can pick it up again. */
   active?: { spec: SessionSpec; cursor: number };
 }
@@ -51,6 +53,7 @@ interface Actions {
   setTheme: (t: Theme) => void;
   resetAccount: (settings: Settings) => void;
   updateSettings: (change: Partial<Settings>) => void;
+  saveQuiz: (slug: string, score: number, total: number) => void;
 }
 
 export type Store = PersistedState & ReplayState & Actions;
@@ -86,6 +89,7 @@ export const useStore = create<Store>()(
         journal: {},
         sessions: {},
         theme: "dark",
+        lessons: {},
         ticks: [],
         cursor: -1,
         playing: false,
@@ -159,6 +163,12 @@ export const useStore = create<Store>()(
 
         setNote: (tradeId, note) => set((s) => ({ journal: { ...s.journal, [tradeId]: { note } } })),
         setTheme: (theme) => set({ theme }),
+        saveQuiz: (slug, score, total) =>
+          set((s) => {
+            const prev = s.lessons[slug];
+            if (prev && prev.score >= score) return {};
+            return { lessons: { ...s.lessons, [slug]: { score, total, at: Date.now() } } };
+          }),
         updateSettings: (change) =>
           set((s) => ({ engine: { ...s.engine, settings: { ...s.engine.settings, ...change } }, version: s.version + 1 })),
         resetAccount: (settings) =>
@@ -178,9 +188,15 @@ export const useStore = create<Store>()(
     },
     {
       name: "paper-hands",
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => throttledStorage()),
-      partialize: (s) => ({ engine: s.engine, journal: s.journal, sessions: s.sessions, theme: s.theme, active: s.active }),
+      partialize: (s) => ({ engine: s.engine, journal: s.journal, sessions: s.sessions, theme: s.theme, lessons: s.lessons, active: s.active }),
+      migrate: (persisted, version) => {
+        const p = persisted as Partial<PersistedState>;
+        // v2: FINRA retired the pattern day trader rule in June 2026, so it's now opt-in.
+        if (version < 2 && p.engine) p.engine = { ...p.engine, pdtFlagged: false, settings: { ...p.engine.settings, pdtEnabled: false } };
+        return { ...p, lessons: p.lessons ?? {} } as PersistedState;
+      },
     },
   ),
 );

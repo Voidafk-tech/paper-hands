@@ -23,7 +23,7 @@ export default function SettingsPage() {
     <div className="max-w-3xl w-full mx-auto px-5 py-8 flex flex-col gap-8">
       <div>
         <h1 className="font-serif text-4xl tracking-tight">Settings</h1>
-        <p className="text-muted mt-1">Paper Hands copies a Wealthsimple self-directed account: $0 commission, 1.5% FX on US trades from CAD, and the pattern day trader rule.</p>
+        <p className="text-muted mt-1">Paper Hands copies a Wealthsimple self-directed account: $0 commission and 1.5% FX on US trades from a CAD account.</p>
       </div>
 
       <section className="flex flex-col gap-4">
@@ -41,9 +41,14 @@ export default function SettingsPage() {
           <span>Max position size (% of account)</span>
           <input type="number" step="5" min="0" className={input} {...num("maxPositionPct", 100)} />
         </label>
-        <label className="flex items-center gap-3">
-          <input type="checkbox" className="size-4" checked={draft.pdtEnabled} onChange={(e) => setDraft({ ...draft, pdtEnabled: e.target.checked })} />
-          Apply the pattern day trader rule (4+ day trades in 5 days needs US$25,000)
+        <label className="flex items-start gap-3">
+          <input type="checkbox" className="size-4 mt-1" checked={draft.pdtEnabled} onChange={(e) => setDraft({ ...draft, pdtEnabled: e.target.checked })} />
+          <span>
+            Practise under the old pattern day trader rule (4+ day trades in 5 days needs US$25,000)
+            <span className="block text-sm text-muted">
+              FINRA replaced this US rule in June 2026 and Wealthsimple doesn&apos;t apply it. Turn it on if you want the extra discipline.
+            </span>
+          </span>
         </label>
         <button
           onClick={() => {

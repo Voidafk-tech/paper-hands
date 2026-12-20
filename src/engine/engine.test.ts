@@ -52,7 +52,7 @@ describe("market model", () => {
 
 describe("orders and fills", () => {
   it("fills a market buy at the ask on the next tick, not the tick it was placed on", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     const t1 = tick(20);
     e.onTick(SYM, t1);
     const o = e.placeOrder({ symbol: SYM, side: "buy", type: "market", qty: 100 }, t1);
@@ -65,7 +65,7 @@ describe("orders and fills", () => {
   });
 
   it("only fills a buy limit when price trades below it, not when it touches it", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     const t1 = tick(20.2);
     const o = e.placeOrder({ symbol: SYM, side: "buy", type: "limit", qty: 100, limitPrice: 20 }, t1);
     e.onTick(SYM, tick(20)); // touch: ask is 20.01, price equals limit
@@ -85,7 +85,7 @@ describe("orders and fills", () => {
   });
 
   it("triggers a sell stop and fills it at the bid, slipping through a gap", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     e.placeOrder({ symbol: SYM, side: "buy", type: "market", qty: 100 }, tick(20));
     e.onTick(SYM, tick(20));
     const stop = e.placeOrder({ symbol: SYM, side: "sell", type: "stop", qty: 100, stopPrice: 19.5 }, tick(20));
@@ -114,7 +114,7 @@ describe("orders and fills", () => {
   });
 
   it("does not fill outside regular hours; market orders wait for the open", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     const pre = tick(20, { inSession: false });
     const o = e.placeOrder({ symbol: SYM, side: "buy", type: "market", qty: 10 }, pre);
     e.onTick(SYM, tick(20.5, { inSession: false }));
@@ -126,7 +126,7 @@ describe("orders and fills", () => {
 
 describe("brackets", () => {
   it("attaches a stop and take profit on fill and cancels the other when one fills", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     const entry = e.placeOrder(
       { symbol: SYM, side: "buy", type: "market", qty: 100, bracket: { stopLoss: 19.5, takeProfit: 21 }, plan: { setup: "Breakout" } },
       tick(20),
@@ -163,7 +163,7 @@ describe("fees", () => {
   });
 
   it("charges no per-trade FX fee from the USD account", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     e.placeOrder({ symbol: SYM, side: "buy", type: "market", qty: 100 }, tick(10));
     e.onTick(SYM, tick(10));
     expect(e.state.fills[0].fees.fx).toBe(0);
@@ -184,7 +184,7 @@ describe("pattern day trader rule", () => {
   }
 
   it("warns before the 4th day trade and blocks new buys after it under US$25k", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     dayTrade(e);
     dayTrade(e);
     dayTrade(e);
@@ -197,7 +197,7 @@ describe("pattern day trader rule", () => {
   });
 
   it("only counts the last 5 sessions", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     dayTrade(e);
     dayTrade(e);
     dayTrade(e);
@@ -220,7 +220,7 @@ describe("guardrails", () => {
 
 describe("reviews", () => {
   it("grades a planned, sized and respected trade well, and flags a moved stop", () => {
-    const e = engine({ useUsdAccount: true });
+    const e = engine({ useUsdAccount: true, pdtEnabled: true });
     e.placeOrder(
       { symbol: SYM, side: "buy", type: "market", qty: 100, bracket: { stopLoss: 19.8, takeProfit: 20.6 }, plan: { setup: "Opening range breakout" } },
       tick(20),

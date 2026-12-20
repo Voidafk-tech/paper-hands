@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PaperEngine, PDT_MAX_DAY_TRADES } from "@/engine/engine";
 import { TICKS_PER_BAR, partialBar } from "@/engine/market";
 import { volumeAtPrice } from "@/engine/book";
-import { aggregate, ema, vwap } from "@/lib/indicators";
+import { aggregate, ema, macd, rsi, sma, vwap } from "@/lib/indicators";
 import { money, nyTime, pct, price, signedMoney, tone } from "@/lib/format";
 import { revealLabel, symbolFor } from "@/lib/scenarios";
 import { useStore, type Speed } from "@/lib/store";
@@ -56,6 +56,8 @@ export function TradeScreen() {
   const [showVwap, setShowVwap] = useState(true);
   const [showEma, setShowEma] = useState(false);
   const [showVolume, setShowVolume] = useState(true);
+  const [showSma, setShowSma] = useState(false);
+  const [oscKind, setOscKind] = useState<"none" | "rsi" | "macd">("none");
   const priceSetter = useRef<(p: number) => void>(() => {});
   const registerPriceSetter = useCallback((fn: (p: number) => void) => {
     priceSetter.current = fn;
@@ -74,6 +76,16 @@ export function TradeScreen() {
   }, [loaded, tick, cursor]);
   const vwapPts = useMemo(() => (showVwap ? aggregateLine(vwap(oneMinute), timeframe) : undefined), [oneMinute, showVwap, timeframe]);
   const emaPts = useMemo(() => (showEma ? ema(visibleBars, 9) : undefined), [visibleBars, showEma]);
+  const smaPts = useMemo(() => (showSma ? sma(visibleBars, 20) : undefined), [visibleBars, showSma]);
+  const osc = useMemo(
+    () =>
+      oscKind === "rsi"
+        ? { kind: "rsi" as const, points: rsi(visibleBars, 14) }
+        : oscKind === "macd"
+          ? { kind: "macd" as const, points: macd(visibleBars) }
+          : undefined,
+    [visibleBars, oscKind],
+  );
   const volAt = useMemo(() => volumeAtPrice(oneMinute), [oneMinute]);
 
   if (!loaded || status === "idle" || status === "error" || (status === "loading" && !loaded)) {
@@ -174,6 +186,12 @@ export function TradeScreen() {
           <div className="flex-1 min-w-64">
             <div className="font-serif text-xl">The day is over</div>
             <div className="text-sm text-muted">Revealed: {revealLabel(loaded.spec)}. Your recap is ready.</div>
+            {loaded.debrief && <p className="text-sm mt-2 max-w-3xl leading-relaxed">{loaded.debrief}</p>}
+            {loaded.lesson && (
+              <Link href={`/lessons/${loaded.lesson}`} className="text-sm underline mt-1 inline-block">
+                Read the lesson on this pattern
+              </Link>
+            )}
           </div>
           <Link href={`/recaps?session=${s.engine.session - 1}`} className="h-11 px-5 rounded-full bg-btn text-btn-text flex items-center font-medium">
             See today&apos;s recap
@@ -197,7 +215,9 @@ export function TradeScreen() {
             <h2 className="font-serif text-xl mb-1">Today</h2>
             <Stat k="P&L incl. fees" v={signedMoney(sessionPnl, "CAD")} cls={tone(sessionPnl)} />
             <Stat k="Trades" v={`${engine.tradesOpenedThisSession()}${s.engine.settings.maxTradesPerDay ? ` of ${s.engine.settings.maxTradesPerDay}` : ""}`} />
-            <Stat k="Day trades (5 days)" v={`${engine.dayTradesInWindow()} of ${PDT_MAX_DAY_TRADES}`} cls={engine.dayTradesInWindow() >= PDT_MAX_DAY_TRADES ? "text-down" : ""} />
+            {s.engine.settings.pdtEnabled && (
+              <Stat k="Day trades (5 days)" v={`${engine.dayTradesInWindow()} of ${PDT_MAX_DAY_TRADES}`} cls={engine.dayTradesInWindow() >= PDT_MAX_DAY_TRADES ? "text-down" : ""} />
+            )}
             <Stat k="Buying power" v={money(engine.buyingPowerUsd(), "USD")} />
           </section>
           {(s.engine.lockedReason || s.engine.pdtFlagged) && (
@@ -248,8 +268,18 @@ export function TradeScreen() {
             <Chip on={showEma} onClick={() => setShowEma(!showEma)}>
               EMA 9
             </Chip>
+            <Chip on={showSma} onClick={() => setShowSma(!showSma)}>
+              SMA 20
+            </Chip>
             <Chip on={showVolume} onClick={() => setShowVolume(!showVolume)}>
               Volume
+            </Chip>
+            <span className="w-3" />
+            <Chip on={oscKind === "rsi"} onClick={() => setOscKind(oscKind === "rsi" ? "none" : "rsi")}>
+              RSI
+            </Chip>
+            <Chip on={oscKind === "macd"} onClick={() => setOscKind(oscKind === "macd" ? "none" : "macd")}>
+              MACD
             </Chip>
           </div>
           <div className="flex flex-col md:flex-row border-t border-line">
@@ -258,6 +288,8 @@ export function TradeScreen() {
               bars={visibleBars}
               vwap={vwapPts}
               ema={emaPts}
+              sma={smaPts}
+              osc={osc}
               style={style}
               showVolume={showVolume}
               lines={lines}

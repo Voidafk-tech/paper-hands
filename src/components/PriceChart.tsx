@@ -27,6 +27,9 @@ interface Props {
   bars: Bar[];
   vwap?: { t: number; v: number }[];
   ema?: { t: number; v: number }[];
+  sma?: { t: number; v: number }[];
+  /** A lower pane: RSI or MACD. */
+  osc?: { kind: "rsi"; points: { t: number; v: number }[] } | { kind: "macd"; points: { t: number; macd: number; signal: number; hist: number }[] };
   style: "candles" | "line";
   showVolume: boolean;
   lines: ChartLine[];
@@ -40,13 +43,18 @@ function css(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export function PriceChart({ bars, vwap, ema, style, showVolume, lines, theme, onPriceClick }: Props) {
+export function PriceChart({ bars, vwap, ema, sma, osc, style, showVolume, lines, theme, onPriceClick }: Props) {
+  const oscKind = osc?.kind;
   const el = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
   const main = useRef<ISeriesApi<SeriesType> | null>(null);
   const volume = useRef<ISeriesApi<"Histogram"> | null>(null);
   const vwapSeries = useRef<ISeriesApi<"Line"> | null>(null);
   const emaSeries = useRef<ISeriesApi<"Line"> | null>(null);
+  const smaSeries = useRef<ISeriesApi<"Line"> | null>(null);
+  const oscA = useRef<ISeriesApi<"Line"> | null>(null);
+  const oscB = useRef<ISeriesApi<"Line"> | null>(null);
+  const oscHist = useRef<ISeriesApi<"Histogram"> | null>(null);
   const priceLines = useRef<IPriceLine[]>([]);
   const clickRef = useRef(onPriceClick);
   clickRef.current = onPriceClick;
@@ -83,6 +91,24 @@ export function PriceChart({ bars, vwap, ema, style, showVolume, lines, theme, o
     main.current.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
     vwapSeries.current = c.addSeries(LineSeries, { color: "#5b8def", lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, title: "VWAP" });
     emaSeries.current = c.addSeries(LineSeries, { color: css("--faint"), lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, title: "EMA 9" });
+    smaSeries.current = c.addSeries(LineSeries, { color: "#c58b2b", lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, title: "SMA 20" });
+    oscA.current = oscB.current = oscHist.current = null;
+    if (oscKind) {
+      const plain = { lastValueVisible: true, priceLineVisible: false, crosshairMarkerVisible: false } as const;
+      if (oscKind === "rsi") {
+        oscA.current = c.addSeries(
+          LineSeries,
+          { ...plain, color: "#8e6cd8", lineWidth: 2, title: "RSI 14", autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) },
+          1,
+        );
+        for (const level of [70, 30]) oscA.current.createPriceLine({ price: level, color: line, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: false, title: "" });
+      } else {
+        oscHist.current = c.addSeries(HistogramSeries, { lastValueVisible: false, priceLineVisible: false }, 1);
+        oscA.current = c.addSeries(LineSeries, { ...plain, color: "#5b8def", lineWidth: 2, title: "MACD" }, 1);
+        oscB.current = c.addSeries(LineSeries, { ...plain, color: "#c58b2b", lineWidth: 1, title: "Signal" }, 1);
+      }
+      c.panes()[1]?.setHeight(110);
+    }
     c.subscribeClick((p) => {
       if (!p.point || !main.current) return;
       const price = main.current.coordinateToPrice(p.point.y);
@@ -95,7 +121,7 @@ export function PriceChart({ bars, vwap, ema, style, showVolume, lines, theme, o
       c.remove();
       chart.current = null;
     };
-  }, [style, theme]);
+  }, [style, theme, oscKind]);
 
   // Push data.
   useEffect(() => {
@@ -112,6 +138,13 @@ export function PriceChart({ bars, vwap, ema, style, showVolume, lines, theme, o
     );
     vwapSeries.current?.setData((vwap ?? []).map((p) => ({ time: sec(p.t), value: p.v })));
     emaSeries.current?.setData((ema ?? []).map((p) => ({ time: sec(p.t), value: p.v })));
+    smaSeries.current?.setData((sma ?? []).map((p) => ({ time: sec(p.t), value: p.v })));
+    if (osc?.kind === "rsi") oscA.current?.setData(osc.points.map((p) => ({ time: sec(p.t), value: p.v })));
+    if (osc?.kind === "macd") {
+      oscA.current?.setData(osc.points.map((p) => ({ time: sec(p.t), value: p.macd })));
+      oscB.current?.setData(osc.points.map((p) => ({ time: sec(p.t), value: p.signal })));
+      oscHist.current?.setData(osc.points.map((p) => ({ time: sec(p.t), value: p.hist, color: (p.hist >= 0 ? up : down) + "88" })));
+    }
     if (!fitted.current && bars.length && chart.current) {
       // Keep the newest bar near the right edge, like a live chart. The chart
       // keeps this offset as bars arrive, unless you scroll back in time.
@@ -119,7 +152,7 @@ export function PriceChart({ bars, vwap, ema, style, showVolume, lines, theme, o
       chart.current.timeScale().scrollToRealTime();
       fitted.current = true;
     }
-  }, [bars, vwap, ema, style, showVolume, theme]);
+  }, [bars, vwap, ema, sma, osc, style, showVolume, theme]);
 
   // Order lines: entry, stop, target and working orders.
   useEffect(() => {
@@ -137,7 +170,7 @@ export function PriceChart({ bars, vwap, ema, style, showVolume, lines, theme, o
         title: l.title,
       }),
     );
-  }, [lines, style, theme]);
+  }, [lines, style, theme, oscKind]);
 
   return <div ref={el} className="w-full h-full" role="img" aria-label="Price chart. Click a price to put it in the order ticket." />;
 }

@@ -24,7 +24,7 @@ Optional: add a free [Twelve Data](https://twelvedata.com) key to `.env.local` a
 **Replay**
 - Blind mode: a random liquid stock on a random recent day, with the name and date hidden until the close.
 - Pick any ticker and day from the last month.
-- Four simulated practice days: trend, gap and fade, choppy range, news spike.
+- 21 simulated practice days in five groups (opening, trend, reversal, range, news and volatility), from gap and go and opening range breakouts to dead cat bounces, volatility halts and low-float squeezes. Each run is different, and each ends with a debrief and a link to its lesson.
 - Play, pause, step a minute, and 1x (real time), 5x, 30x or 120x speed. Space plays or pauses, the right arrow steps.
 
 **Realistic trading engine** (`src/engine`, fully unit-tested)
@@ -35,7 +35,7 @@ Optional: add a free [Twelve Data](https://twelvedata.com) key to `.env.local` a
 - Orders can fill from the next tick, not the instant you click.
 - Limit prices far from the market are rejected. Short selling is off.
 - Fees: $0 commission, 1.5% FX each way when a CAD account trades US stocks, optional USD account, and US regulatory fees on sells.
-- Pattern day trader rule: a warning before the 4th day trade in 5 days, and new buys blocked after it with under US$25,000.
+- Optional practice under the old pattern day trader rule. FINRA replaced it with intraday margin rules on June 4, 2026, and Wealthsimple doesn't apply it, so it's off by default.
 - Your own guardrails: daily loss limit, max trades per day, max position size.
 
 **Level 2 ladder**
@@ -44,11 +44,15 @@ Optional: add a free [Twelve Data](https://twelvedata.com) key to `.env.local` a
 - The volume column is real. The bid and ask sizes are modelled from recent volume, because free data has no order book. Your fills use the same modelled book, so what you see is what you get.
 
 **Learning**
+- 14 lessons in four parts (foundations, reading the chart, setups, the trader). Each has the theory, a worked example with real numbers, key terms, a quiz, and practice days that drill it. A glossary collects every term.
 - A trade plan in the ticket (setup, stop, target) with a risk check and one-click sizing for 1% risk.
 - A coach note that reacts to the chart (chasing above VWAP, wide spreads, the opening minutes).
 - Trade reviews graded on process, not profit: plan, stop, size and exit, what happened (including how far price went for and against you), the fee lesson, and one tip.
 - Daily recap with a focus for the next session, plus a multi-day R chart.
 - Journal with notes, win rate, expectancy and results by setup.
+
+**Chart**
+- Candles or line, 1, 5 and 15 minute candles, VWAP, EMA 9, SMA 20, volume, and an RSI or MACD pane, matching the indicators on Wealthsimple's charts.
 
 **Look**
 - Light mode follows Wealthsimple's clean white web app; dark mode follows its black Pro trading screen. Original name, logo and colours.

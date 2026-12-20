@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ARCHETYPES, type DayArchetype } from "@/data/synthetic";
-import { PRACTICE_SYMBOLS, randomRealSpec, recentWeekdays } from "@/lib/scenarios";
+import Link from "next/link";
+import { ARCHETYPES, CATEGORIES, SCENARIO_IDS, type ScenarioCategory } from "@/data/synthetic";
+import { PRACTICE_SYMBOLS, randomRealSpec, randomSimSpec, recentWeekdays } from "@/lib/scenarios";
 import { useStore } from "@/lib/store";
 
 const FAMOUS = [
@@ -19,6 +20,8 @@ export function ScenarioPicker() {
   const [symbol, setSymbol] = useState("NVDA");
   const [date, setDate] = useState(recentWeekdays(1)[0]);
   const [blind, setBlind] = useState(false);
+  const [category, setCategory] = useState<ScenarioCategory | "All">("All");
+  const shown = SCENARIO_IDS.filter((k) => category === "All" || ARCHETYPES[k].category === category);
   const loading = status === "loading";
 
   return (
@@ -103,23 +106,49 @@ export function ScenarioPicker() {
         </form>
       </section>
 
-      <section className="flex flex-col gap-3">
-        <div>
-          <h2 className="text-lg font-medium">Practice days</h2>
-          <p className="text-muted text-sm mt-1">
-            Simulated stocks that drill one kind of day. They work offline and are always labelled as simulated.
-          </p>
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-medium">Practice days</h2>
+            <p className="text-muted text-sm mt-1 max-w-2xl">
+              {SCENARIO_IDS.length} simulated days, each drilling one pattern. Every run is different. At the close you get a debrief of what
+              the pattern was and what a good trade looked like. Each one links to its <Link href="/lessons" className="underline">lesson</Link>.
+            </p>
+          </div>
+          <button
+            disabled={loading}
+            onClick={() => start(randomSimSpec(true))}
+            className="h-10 px-4 rounded-full border border-line text-sm disabled:opacity-50"
+          >
+            Random practice day, blind
+          </button>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {(Object.keys(ARCHETYPES) as DayArchetype[]).map((k) => (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter practice days">
+          {(["All", ...CATEGORIES] as const).map((c) => (
+            <button
+              key={c}
+              onClick={() => setCategory(c)}
+              aria-pressed={category === c}
+              className={`h-9 px-4 rounded-full text-sm ${category === c ? "bg-btn text-btn-text" : "bg-surface"}`}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((k) => (
             <button
               key={k}
               disabled={loading}
               onClick={() => start({ kind: "sim", archetype: k, seed: Math.floor(Math.random() * 1e9), blind: false })}
-              className="text-left border border-line rounded-2xl p-5 hover:bg-surface disabled:opacity-50"
+              className="text-left border border-line rounded-2xl p-5 hover:bg-surface disabled:opacity-50 flex flex-col gap-1"
             >
-              <div className="font-medium">{ARCHETYPES[k].name}</div>
-              <div className="text-muted text-sm mt-1">{ARCHETYPES[k].goal}</div>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-medium">{ARCHETYPES[k].name}</span>
+                <span className="text-xs text-muted shrink-0">{ARCHETYPES[k].level}</span>
+              </div>
+              <div className="text-xs text-muted">{ARCHETYPES[k].category}</div>
+              <div className="text-sm mt-1">{ARCHETYPES[k].goal}</div>
             </button>
           ))}
         </div>
