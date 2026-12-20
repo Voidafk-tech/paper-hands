@@ -20,13 +20,15 @@ const NAV = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const hydrated = useHydrated();
   const pathname = usePathname();
-  const theme = useStore((s) => s.theme);
+  const savedTheme = useStore((s) => s.theme);
+  // The server can't see the saved theme, so match its default until the account loads.
+  const theme = hydrated ? savedTheme : "dark";
   const setTheme = useStore((s) => s.setTheme);
   const engine = useStore((s) => s.engine);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    document.documentElement.dataset.theme = savedTheme;
+  }, [savedTheme]);
 
   const equity = hydrated ? new PaperEngine(engine).equityCad() : undefined;
 

@@ -110,9 +110,12 @@ export function TradeScreen() {
   const lines: ChartLine[] = [];
   if (pos) lines.push({ price: pos.avgPrice, title: `Entry ${price(pos.avgPrice)}`, kind: "entry" });
   for (const o of engine.workingOrders(symbol)) {
-    if (o.role === "stop_loss" || (o.side === "sell" && o.type === "stop")) lines.push({ price: o.stopPrice!, title: "Stop", kind: "stop" });
-    else if (o.role === "take_profit") lines.push({ price: o.limitPrice!, title: "Target", kind: "target" });
-    else lines.push({ price: o.limitPrice ?? o.stopPrice!, title: `${o.side === "buy" ? "Buy" : "Sell"} ${o.qty}`, kind: "order" });
+    // A market order waiting for the next tick has no price to draw.
+    const level = o.role === "take_profit" ? o.limitPrice : o.type === "stop" || o.type === "stop_limit" ? o.stopPrice : o.limitPrice;
+    if (level === undefined) continue;
+    if (o.role === "stop_loss" || (o.side === "sell" && o.type === "stop")) lines.push({ price: level, title: "Stop", kind: "stop" });
+    else if (o.role === "take_profit") lines.push({ price: level, title: "Target", kind: "target" });
+    else lines.push({ price: level, title: `${o.side === "buy" ? "Buy" : "Sell"} ${o.qty}`, kind: "order" });
   }
   if (trade?.initialStop && !lines.some((l) => l.kind === "stop")) lines.push({ price: trade.initialStop, title: "Planned stop", kind: "stop" });
 

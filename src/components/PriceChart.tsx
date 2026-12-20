@@ -160,16 +160,18 @@ export function PriceChart({ bars, vwap, ema, sma, osc, style, showVolume, lines
     if (!s) return;
     priceLines.current.forEach((l) => s.removePriceLine(l));
     const colour = { entry: css("--text"), stop: css("--down"), target: css("--up"), order: css("--muted") };
-    priceLines.current = lines.map((l) =>
-      s.createPriceLine({
-        price: l.price,
-        color: colour[l.kind],
-        lineWidth: 1,
-        lineStyle: l.kind === "entry" ? LineStyle.Solid : LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: l.title,
-      }),
-    );
+    priceLines.current = lines
+      .filter((l) => Number.isFinite(l.price))
+      .map((l) =>
+        s.createPriceLine({
+          price: l.price,
+          color: colour[l.kind],
+          lineWidth: 1,
+          lineStyle: l.kind === "entry" ? LineStyle.Solid : LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: l.title,
+        }),
+      );
   }, [lines, style, theme, oscKind]);
 
   return <div ref={el} className="w-full h-full" role="img" aria-label="Price chart. Click a price to put it in the order ticket." />;

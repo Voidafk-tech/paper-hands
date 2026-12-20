@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" data-theme="dark" className={`${outfit.variable} ${newsreader.variable}`} suppressHydrationWarning>
-      <body>
+      {/* Browser extensions often add attributes to <body> before React loads. */}
+      <body suppressHydrationWarning>
         <AppShell>{children}</AppShell>
       </body>
     </html>
